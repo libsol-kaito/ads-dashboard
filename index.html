@@ -1,0 +1,30 @@
+<!-- ヘッダーのボタン群の近くに1行追加 -->
+<button id="syncBtn">API同期</button>
+
+<script>
+  // ← あなたのVercelバックエンドURL
+  const base = "https://vercel-ads-backend-bnd7oe84l-kido-libsol.vercel.app";
+
+  // 直近30日分をまとめて取得（Google Ads / Meta / Sheets）→ 既存の handleImport で統合
+  async function syncAll() {
+    const end = new Date().toISOString().slice(0,10);
+    const start = new Date(Date.now()-29*86400000).toISOString().slice(0,10);
+
+    // シートID（後述の手順で取得して置き換え）
+    const SHEET_ID = "<SHEET_ID>"; // まだ未設定なら空文字でもOK
+
+    const reqs = [
+      fetch(`${base}/api/pull/google-ads?start=${start}&end=${end}`).then(r=>r.json()).catch(()=>({data:[]})),
+      fetch(`${base}/api/pull/meta?start=${start}&end=${end}`).then(r=>r.json()).catch(()=>({data:[]})),
+      SHEET_ID
+        ? fetch(`${base}/api/pull/sheets?sheetId=${SHEET_ID}&range=Sheet1!A1:H9999`).then(r=>r.json()).catch(()=>({data:[]}))
+        : Promise.resolve({data:[]})
+    ];
+
+    const [g, m, s] = await Promise.all(reqs);
+    await handleImport([...(g.data||[]), ...(m.data||[]), ...(s.data||[])]); // 既存Csv取り込みロジックを流用
+    alert("同期完了");
+  }
+
+  document.getElementById('syncBtn').addEventListener('click', syncAll);
+</script>
